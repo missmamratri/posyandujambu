@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id"><head><base target="_top"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f7f3;color:#18352a;font:15px Arial}.wrap{max-width:1000px;margin:auto;padding:14px}.hero{background:#16734c;color:white;padding:20px;border-radius:16px}.card{background:white;border:1px solid #dce8df;border-radius:13px;padding:15px;margin:13px 0}h1{margin:0 0 5px;font-size:24px}h2{font-size:18px;margin:0 0 13px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:11px}label{display:block;font-weight:bold;font-size:13px;margin-bottom:5px}input,select,textarea{width:100%;padding:10px;border:1px solid #c9d8ce;border-radius:8px;font:inherit}button{background:#16734c;color:white;border:0;border-radius:8px;padding:11px 14px;font-weight:bold;margin:5px 4px 2px 0;cursor:pointer}.secondary{background:#e8f2eb;color:#145b3e}.status{background:#f5f9f6;padding:10px;border-radius:8px;margin-top:10px;font-size:13px;line-height:1.6}.muted{color:#61736a;font-size:13px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:8px;border-bottom:1px solid #e5ece7;text-align:left}.hidden{display:none}
 @media print{@page{size:58mm auto;margin:2mm}body{background:#fff}.wrap{display:none!important}#ticket{display:block!important;width:54mm;font:11px Arial;color:#000}#ticket h3{text-align:center;font-size:14px;margin:0 0 6px}#ticket table{font-size:10px}#ticket td{padding:3px 0;border:0}#ticket hr{border:0;border-top:1px dashed #000}}
@@ -40,8 +40,41 @@
 let data={families:[],members:[],visits:[]},activeFamily='';
 const $=id=>document.getElementById(id);
 $('visitDate').value=new Date().toISOString().slice(0,10);
-function call(fn,arg,done){google.script.run.withSuccessHandler(done).withFailureHandler(e=>alert(e.message||e))[fn](arg)}
-function refresh(){call('getInitialData',null,d=>{data=d;render();})}
+
+  // TEMPEL URL WEB APP DARI LANGKAH 1 DI SINI:
+const API_URL = 'https://google.com';
+
+function refresh() {
+  $('familyMsg').textContent = 'Memuat data dari server...';
+  fetch(API_URL)
+    .then(res => res.json())
+    .then(d => {
+      data = d;
+      $('familyMsg').textContent = '';
+      render();
+    })
+    .catch(e => {
+      $('familyMsg').textContent = '';
+      alert('Gagal memuat data: ' + e.message);
+    });
+}
+
+function call(fn, arg, done) {
+  // Menggunakan text/plain agar terhindar dari blokir CORS preflight browser
+  fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: fn, data: arg })
+  })
+  .then(res => res.json())
+  .then(res => {
+    if (res.status === 'error') throw new Error(res.message);
+    done(res.data);
+  })
+  .catch(e => alert(e.message || e));
+}
+
+  
 function saveFamily(){
   const x={familyId:$('familyId').value.trim(),noKK:$('noKK').value,headName:$('headName').value,address:$('address').value,rtRw:$('rtRw').value};
   if(!x.familyId)return alert('ID keluarga wajib diisi');
