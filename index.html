@@ -76,7 +76,10 @@
 <div><label>Tensi sistolik (mmHg)</label><input id="systolic" type="number"></div><div><label>Tensi diastolik (mmHg)</label><input id="diastolic" type="number"></div>
 <div><label>Gula darah (mg/dL)</label><input id="gda" type="number"></div><div><label>Kondisi gula darah</label><select id="gdaCondition"><option value="sewaktu">Sewaktu</option><option value="puasa">Puasa minimal 8 jam</option></select></div>
 <div><label>Kolesterol total (mg/dL)</label><input id="cholesterol" type="number"></div><div><label>Asam urat (mg/dL)</label><input id="uricAcid" type="number" step=".1"></div>
-</div><div><label>Catatan kader</label><textarea id="notes" rows="2"></textarea></div><button onclick="saveVisit()">Simpan & siapkan cetak</button><div id="result" class="status">Hasil pemeriksaan akan ditampilkan di sini.</div></section>
+</div><div><label>Catatan kader</label><textarea id="notes" rows="2"></textarea></div>
+  <button onclick="saveVisit()">Simpan & siapkan cetak</button>
+  <button type="button" class="secondary" onclick="printLastBT()">🖨️ Cetak Langsung (Bluetooth)</button>
+  <div id="result" class="status">Hasil pemeriksaan akan ditampilkan di sini.</div></section>
 <section class="card"><h2>4. Riwayat kunjungan keluarga</h2><button class="secondary" onclick="refresh()">Muat ulang data</button><div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>BB</th><th>TB/PB</th><th>Status gizi</th><th></th></tr></thead><tbody id="history"></tbody></table></div></section>
 <p class="muted">Aplikasi ini adalah alat pencatatan dan skrining awal. Hasil bukan diagnosis. Nilai abnormal perlu dinilai tenaga kesehatan.</p>
 </main><div id="ticket" class="hidden"></div>
@@ -164,7 +167,7 @@ function render(){
   if(!activeFamily)$('memberSelect').innerHTML='<option value="">-- Pilih keluarga terlebih dahulu --</option>';
   else if(!familyMembers.length)$('memberSelect').innerHTML='<option value="">Belum ada anggota keluarga</option>';
   familyMembers.forEach(m=>{let tr=document.createElement('tr');tr.innerHTML=`<td>${esc(m.name)}</td><td>${m.birthDate}</td><td>${m.sex}</td><td>${esc(m.relation)}</td>`;$('members').appendChild(tr);let o=document.createElement('option');o.value=m.memberId;o.textContent=m.name+' — '+m.relation;$('memberSelect').appendChild(o)});
-  $('history').innerHTML='';data.visits.filter(v=>String(v.familyId)===String(activeFamily)).slice().reverse().forEach(v=>{let m=data.members.find(x=>String(x.memberId)===String(v.memberId));let tr=document.createElement('tr');tr.innerHTML=`<td>${v.visitDate}</td><td>${esc(m?m.name:'')}</td><td>${v.bb||'-'}</td><td>${v.tb||'-'}</td><td>${esc(v.nutritionStatus||'-')}</td><td><button onclick="reprint('${v.visitId}')">Cetak</button></td>`;$('history').appendChild(tr)});
+  $('history').innerHTML='';data.visits.filter(v=>String(v.familyId)===String(activeFamily)).slice().reverse().forEach(v=>{let m=data.members.find(x=>String(x.memberId)===String(v.memberId));let tr=document.createElement('tr');tr.innerHTML=`<td>${v.visitDate}</td><td>${esc(m?m.name:'')}</td><td>${v.bb||'-'}</td><td>${v.tb||'-'}</td><td>${esc(v.nutritionStatus||'-')}</td><td><button onclick="printBluetooth('${v.visitId}')">Cetak</button></td>`;$('history').appendChild(tr)});
 }
 function saveVisit(){if(!activeFamily)return alert('Cari dan pilih keluarga dahulu');if(!$('memberSelect').value)return alert('Keluarga ini belum memiliki anggota. Tambahkan anggota terlebih dahulu.');const x={familyId:activeFamily,memberId:$('memberSelect').value,visitDate:$('visitDate').value,bb:$('bb').value,tb:$('tb').value,measurementType:$('measurementType').value,lp:$('lp').value,systolic:$('systolic').value,diastolic:$('diastolic').value,gda:$('gda').value,gdaCondition:$('gdaCondition').value,cholesterol:$('cholesterol').value,uricAcid:$('uricAcid').value,notes:$('notes').value};call('saveVisit',x,r=>{ $('result').textContent='Status gizi: '+r.statuses.nutritionStatus+' | Tensi: '+r.statuses.bpStatus+' | Gula: '+r.statuses.glucoseStatus+' | Kolesterol: '+r.statuses.cholStatus+' | Asam urat: '+r.statuses.uricStatus;refresh();setTimeout(()=>reprint(r.visitId),400)})}
 function reprint(id){
@@ -218,5 +221,118 @@ function reprint(id){
 
 function row(a,b){return `<tr><td>${a}</td><td>${esc(b||'-')}</td></tr>`}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+let btChar = null;
+let lastVisitId = null;
+
+// Modifikasi sedikit fungsi saveVisit agar menyimpan ID kunjungan terakhir
+const origSaveVisit = saveVisit;
+saveVisit = function() {
+  if (!activeFamily) return alert('Cari dan pilih keluarga dahulu');
+  if (!$('memberSelect').value) return alert('Keluarga ini belum memiliki anggota. Tambahkan anggota terlebih dahulu.');
+  const x = {
+    familyId: activeFamily, memberId: $('memberSelect').value, visitDate: $('visitDate').value,
+    bb: $('bb').value, tb: $('tb').value, measurementType: $('measurementType').value, lp: $('lp').value,
+    systolic: $('systolic').value, diastolic: $('diastolic').value, gda: $('gda').value,
+    gdaCondition: $('gdaCondition').value, cholesterol: $('cholesterol').value, uricAcid: $('uricAcid').value, notes: $('notes').value
+  };
+  call('saveVisit', x, r => {
+    lastVisitId = r.visitId;
+    $('result').textContent = 'Status gizi: ' + r.statuses.nutritionStatus + ' | Tensi: ' + r.statuses.bpStatus + ' | Gula: ' + r.statuses.glucoseStatus + ' | Kolesterol: ' + r.statuses.cholStatus + ' | Asam urat: ' + r.statuses.uricStatus;
+    refresh();
+  });
+};
+
+function printLastBT() {
+  if (!lastVisitId) {
+    // Jika belum ada simpan baru, ambil kunjungan terakhir milik keluarga aktif
+    const famVisits = data.visits.filter(v => String(v.familyId) === String(activeFamily));
+    if (!famVisits.length) return alert('Belum ada data pemeriksaan untuk dicetak.');
+    lastVisitId = famVisits[famVisits.length - 1].visitId;
+  }
+  printBluetooth(lastVisitId);
+}
+
+async function connectPrinter() {
+  if (btChar && btChar.service.device.gatt.connected) return btChar;
+  
+  // Mencari printer Bluetooth BLE (umumnya menggunakan UUID standar 000018f0)
+  const device = await navigator.bluetooth.requestDevice({
+    acceptAllDevices: true,
+    optionalServices: [
+      '000018f0-0000-1000-8000-00805f9b34fb',
+      'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+      '49535343-fe7d-4ae5-8fa9-9fafd205e455'
+    ]
+  });
+
+  const server = await device.gatt.connect();
+  const services = await server.getPrimaryServices();
+  for (const service of services) {
+    const chars = await service.getCharacteristics();
+    for (const c of chars) {
+      if (c.properties.write || c.properties.writeWithoutResponse) {
+        btChar = c;
+        return btChar;
+      }
+    }
+  }
+  throw new Error('Karakteristik cetak pada printer tidak ditemukan.');
+}
+
+async function printBluetooth(id) {
+  const v = data.visits.find(x => x.visitId === id);
+  if (!v) return alert('Data kunjungan tidak ditemukan.');
+  const m = data.members.find(x => x.memberId === v.memberId);
+  const f = data.families.find(x => x.familyId === v.familyId);
+
+  try {
+    const char = await connectPrinter();
+    const enc = new TextEncoder();
+    
+    // Susun teks struk format 32 karakter (kertas 58mm)
+    const line = '--------------------------------\n';
+    let text = '\x1B\x40'; // Reset printer
+    text += '\x1B\x61\x01'; // Rata tengah
+    text += '\x1B\x45\x01HASIL PEMERIKSAAN\nPOSYANDU KELUARGA\x1B\x45\x00\n';
+    if (f?.headName) text += f.headName + '\n';
+    text += '\x1B\x61\x00' + line; // Rata kiri
+    text += `ID     : ${v.familyId}\n`;
+    text += `Nama   : ${m?.name || '-'}\n`;
+    text += `Tanggal: ${v.visitDate}\n`;
+    text += line;
+    if (v.bb) text += `BB     : ${v.bb} kg\n`;
+    if (v.tb) text += `TB/PB  : ${v.tb} cm\n`;
+    if (v.lp) text += `L.Perut: ${v.lp} cm\n`;
+    if (v.systolic || v.diastolic) text += `Tensi  : ${v.systolic||'-'}/${v.diastolic||'-'} (${v.bpStatus})\n`;
+    if (v.gda) text += `Gula   : ${v.gda} (${v.glucoseStatus})\n`;
+    if (v.cholesterol) text += `Koles. : ${v.cholesterol} (${v.cholStatus})\n`;
+    if (v.uricAcid) text += `As.Urat: ${v.uricAcid} (${v.uricStatus})\n`;
+    if (v.waz) text += `WAZ/HAZ: ${v.waz} / ${v.haz}\n`;
+    if (v.whz) text += `WHZ/BAZ: ${v.whz} / ${v.baz}\n`;
+    if (v.nutritionStatus && v.nutritionStatus !== 'Tidak dihitung') {
+      text += `Gizi   : ${v.nutritionStatus}\n`;
+    }
+    text += line;
+    if (v.notes) text += `Catatan: ${v.notes}\n` + line;
+    text += '\x1B\x61\x01Skrining awal, bukan diagnosis.\nTerima kasih.\n\n\n\n';
+
+    const bytes = enc.encode(text);
+    // Kirim bertahap per 20 byte agar buffer printer Bluetooth tidak penuh/terputus
+    const chunkSize = 20;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      const chunk = bytes.slice(i, i + chunkSize);
+      if (char.properties.writeWithoutResponse) {
+        await char.writeValueWithoutResponse(chunk);
+      } else {
+        await char.writeValue(chunk);
+      }
+    }
+  } catch (err) {
+    alert('Gagal mencetak via Bluetooth: ' + err.message);
+  }
+}
+  
+  
 refresh();
 </script></body></html>
