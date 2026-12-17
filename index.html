@@ -279,7 +279,7 @@ async function printBluetooth(id) {
     const enc = new TextEncoder();
     const line = '--------------------------------\n';
     
-    let text = '\x1B\x40\x1B\x61\x01\x1B\x45\x01HASIL PEMERIKSAAN\nPOSYANDU KELUARGA\x1B\x45\x00\n';
+    let text = '\x1B\x40\x1B\x61\x01\x1B\x45\x01HASIL PEMERIKSAAN\nPOSYANDU KELUARGA\nJAMBU RW 05\x1B\x45\x00\n';
     if (f?.headName) text += f.headName + '\n';
     text += '\x1B\x61\x00' + line;
     text += `ID     : ${v.familyId}\n`;
