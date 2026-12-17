@@ -343,7 +343,8 @@ async function printBluetooth(id) {
   if (!v) return alert('Data kunjungan tidak ditemukan.');
   const m = data.members.find(x => String(x.memberId) === String(v.memberId));
   const f = data.families.find(x => String(x.familyId) === String(v.familyId));
-
+  const gz = formatGiziReadable(v);
+  
   try {
     const char = await connectPrinter();
     const enc = new TextEncoder();
@@ -366,10 +367,12 @@ async function printBluetooth(id) {
     if (v.gda) text += `Gula   : ${v.gda} (${v.glucoseStatus})\n`;
     if (v.cholesterol) text += `Koles. : ${v.cholesterol} (${v.cholStatus})\n`;
     if (v.uricAcid) text += `As.Urat: ${v.uricAcid} (${v.uricStatus})\n`;
-    if (v.waz) text += `WAZ/HAZ: ${v.waz} / ${v.haz}\n`;
-    if (v.whz) text += `WHZ/BAZ: ${v.whz} / ${v.baz}\n`;
+    if (v.waz) text += `BB/Umur : ${v.waz} (${gz.berat})\n`;
+    if (v.haz) text += `TB/Umur : ${v.haz} (${gz.tinggi})\n`;
+    if (v.whz) text += `BB/TB   : ${v.whz} (${gz.proporsi})\n`;
+    if (v.baz) text += `IMT/Umur: ${v.baz}\n`;
     if (v.nutritionStatus && v.nutritionStatus !== 'Tidak dihitung') {
-      text += `Gizi   : ${v.nutritionStatus}\n`;
+      text += `Status  : ${gz.tinggi},\n          ${gz.proporsi}\n`;
     }
     text += line;
     if (v.notes) text += `Catatan: ${v.notes}\n` + line;
@@ -397,12 +400,35 @@ async function printBluetooth(id) {
   }
 }
 
+function formatGiziReadable(v) {
+  const haz = Number(v.haz);
+  const whz = Number(v.whz);
+  const waz = Number(v.waz);
+  
+  let tinggi = '-';
+  if (v.haz !== '' && v.haz !== undefined && !isNaN(haz)) {
+    tinggi = haz < -3 ? 'Sangat pendek' : haz < -2 ? 'Pendek' : haz > 3 ? 'Tinggi' : 'Tinggi normal';
+  }
+
+  let proporsi = '-';
+  if (v.whz !== '' && v.whz !== undefined && !isNaN(whz)) {
+    proporsi = whz < -3 ? 'Gizi buruk' : whz < -2 ? 'Gizi kurang' : whz > 3 ? 'Obesitas' : whz > 2 ? 'Gizi lebih' : 'Gizi baik (normal)';
+  }
+
+  let berat = '-';
+  if (v.waz !== '' && v.waz !== undefined && !isNaN(waz)) {
+    berat = waz < -3 ? 'BB sangat kurang' : waz < -2 ? 'BB kurang' : waz > 1 ? 'Risiko BB lebih' : 'BB normal';
+  }
+
+  return { tinggi, proporsi, berat };
+}
 
 function reprint(id) {
   const v = data.visits.find(x => x.visitId === id);
   if (!v) return;
   const m = data.members.find(x => String(x.memberId) === String(v.memberId));
   const f = data.families.find(x => String(x.familyId) === String(v.familyId));
+  const gz = formatGiziReadable(v);
 
   $('ticket').innerHTML = `
     <div style="text-align:center;margin-bottom:4px;">
@@ -433,11 +459,12 @@ function reprint(id) {
       ${row('Gula darah', v.gda + ' — ' + v.glucoseStatus)}
       ${row('Kolesterol', v.cholesterol + ' — ' + v.cholStatus)}
       ${row('Asam urat', v.uricAcid + ' — ' + v.uricStatus)}
-      ${row('WAZ', v.waz)}
-      ${row('HAZ', v.haz)}
-      ${row('WHZ', v.whz)}
-      ${row('BAZ', v.baz)}
-      ${row('Status gizi', v.nutritionStatus)}
+      ${v.waz ? row('BB / Umur (WAZ)', `${v.waz} (${gz.berat})`) : ''}
+      ${v.haz ? row('TB / Umur (HAZ)', `${v.haz} (${gz.tinggi})`) : ''}
+      ${v.whz ? row('BB / TB (WHZ)', `${v.whz} (${gz.proporsi})`) : ''}
+      ${v.baz ? row('IMT / Umur (BAZ)', v.baz) : ''}
+      ${v.nutritionStatus && v.nutritionStatus !== 'Tidak dihitung' ? row('Kesimpulan Gizi', `${gz.tinggi}, ${gz.proporsi}`) : ''}
+
     </table>
     <hr>
     <p>Catatan: ${esc(v.notes || '-')}</p>
