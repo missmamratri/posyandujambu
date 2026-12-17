@@ -10,7 +10,15 @@
 <div><label>ID keluarga (unik)</label><input id="familyId" placeholder="Contoh: RT02-001"></div>
 <div><label>Nomor KK</label><input id="noKK"></div><div><label>Nama kepala keluarga</label><input id="headName"></div>
 <div><label>Alamat</label><input id="address"></div><div><label>RT/RW</label><input id="rtRw"></div></div>
-<button onclick="saveFamily()">Simpan / pilih keluarga</button><span id="familyMsg" class="muted"></span></section>
+<button onclick="saveFamily()">Simpan keluarga baru / Perbarui data</button><span id="familyMsg" class="muted"></span>
+<hr>
+<div class="grid">
+<div><label>Cari keluarga tersimpan (ID, kepala keluarga, alamat, atau No. KK)</label><input id="familySearch" oninput="filterFamilies()" placeholder="Ketik ID atau nama kepala keluarga"></div>
+<div><label>Pilih keluarga</label><select id="familySelect"><option value="">-- Pilih keluarga tersimpan --</option></select></div>
+</div>
+<button class="secondary" onclick="selectFamily()">Pilih keluarga ini</button>
+<span class="muted">Pilih keluarga di sini untuk menampilkan anggota dan mengisi pemeriksaan, termasuk saat menambahkan anggota susulan.</span>
+</section>
 <section class="card"><h2>2. Tambah anggota keluarga</h2><div class="grid">
 <div><label>Nama lengkap</label><input id="memberName"></div><div><label>NIK (opsional)</label><input id="nik"></div>
 <div><label>Tanggal lahir</label><input id="birthDate" type="date"></div><div><label>Jenis kelamin</label><select id="sex"><option value="">Pilih</option><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
@@ -34,10 +42,40 @@ const $=id=>document.getElementById(id);
 $('visitDate').value=new Date().toISOString().slice(0,10);
 function call(fn,arg,done){google.script.run.withSuccessHandler(done).withFailureHandler(e=>alert(e.message||e))[fn](arg)}
 function refresh(){call('getInitialData',null,d=>{data=d;render();})}
-function saveFamily(){const x={familyId:$('familyId').value.trim(),noKK:$('noKK').value,headName:$('headName').value,address:$('address').value,rtRw:$('rtRw').value};if(!x.familyId)return alert('ID keluarga wajib diisi');call('saveFamily',x,r=>{activeFamily=r.familyId;$('familyMsg').textContent='Tersimpan. ID aktif: '+activeFamily;refresh()})}
-function addMember(){if(!activeFamily)return alert('Simpan/pilih keluarga terlebih dahulu');const x={familyId:activeFamily,name:$('memberName').value,nik:$('nik').value,birthDate:$('birthDate').value,sex:$('sex').value,relation:$('relation').value};call('saveMember',x,()=>{['memberName','nik','birthDate'].forEach(k=>$(k).value='');refresh()})}
-function render(){const fam=data.families.find(f=>f.familyId===activeFamily);$('members').innerHTML='';$('memberSelect').innerHTML='';data.members.filter(m=>m.familyId===activeFamily).forEach(m=>{let tr=document.createElement('tr');tr.innerHTML=`<td>${esc(m.name)}</td><td>${m.birthDate}</td><td>${m.sex}</td><td>${esc(m.relation)}</td>`;$('members').appendChild(tr);let o=document.createElement('option');o.value=m.memberId;o.textContent=m.name+' — '+m.relation;$('memberSelect').appendChild(o)});$('history').innerHTML='';data.visits.filter(v=>v.familyId===activeFamily).slice().reverse().forEach(v=>{let m=data.members.find(x=>x.memberId===v.memberId);let tr=document.createElement('tr');tr.innerHTML=`<td>${v.visitDate}</td><td>${esc(m?m.name:'')}</td><td>${v.bb||'-'}</td><td>${v.tb||'-'}</td><td>${esc(v.nutritionStatus||'-')}</td><td><button onclick="reprint('${v.visitId}')">Cetak</button></td>`;$('history').appendChild(tr)})}
-function saveVisit(){if(!activeFamily)return alert('Pilih keluarga dahulu');const x={familyId:activeFamily,memberId:$('memberSelect').value,visitDate:$('visitDate').value,bb:$('bb').value,tb:$('tb').value,measurementType:$('measurementType').value,lp:$('lp').value,systolic:$('systolic').value,diastolic:$('diastolic').value,gda:$('gda').value,gdaCondition:$('gdaCondition').value,cholesterol:$('cholesterol').value,uricAcid:$('uricAcid').value,notes:$('notes').value};call('saveVisit',x,r=>{ $('result').textContent='Status gizi: '+r.statuses.nutritionStatus+' | Tensi: '+r.statuses.bpStatus+' | Gula: '+r.statuses.glucoseStatus+' | Kolesterol: '+r.statuses.cholStatus+' | Asam urat: '+r.statuses.uricStatus;refresh();setTimeout(()=>reprint(r.visitId),400)})}
+function saveFamily(){
+  const x={familyId:$('familyId').value.trim(),noKK:$('noKK').value,headName:$('headName').value,address:$('address').value,rtRw:$('rtRw').value};
+  if(!x.familyId)return alert('ID keluarga wajib diisi');
+  call('saveFamily',x,r=>{activeFamily=r.familyId;$('familyMsg').textContent='Tersimpan. Keluarga aktif: '+activeFamily;refresh()});
+}
+function filterFamilies(){
+  const q=$('familySearch').value.toLowerCase().trim();
+  const list=data.families.filter(f=>[f.familyId,f.noKK,f.headName,f.address,f.rtRw].join(' ').toLowerCase().includes(q));
+  const sel=$('familySelect'),old=sel.value;sel.innerHTML='<option value="">-- Pilih keluarga tersimpan --</option>';
+  list.forEach(f=>{const o=document.createElement('option');o.value=f.familyId;o.textContent=[f.familyId,f.headName,f.address].filter(Boolean).join(' — ');sel.appendChild(o)});
+  if(list.some(f=>f.familyId===old))sel.value=old;
+}
+function selectFamily(){
+  const id=$('familySelect').value;if(!id)return alert('Pilih salah satu keluarga terlebih dahulu');
+  const f=data.families.find(x=>String(x.familyId)===String(id));if(!f)return alert('Data keluarga tidak ditemukan. Klik Muat ulang data lalu coba lagi.');
+  activeFamily=f.familyId;$('familyId').value=f.familyId;$('noKK').value=f.noKK||'';$('headName').value=f.headName||'';$('address').value=f.address||'';$('rtRw').value=f.rtRw||'';
+  $('familyMsg').textContent='Keluarga aktif: '+f.familyId+' — '+(f.headName||'');render();
+}
+function addMember(){
+  if(!activeFamily)return alert('Cari dan pilih keluarga terlebih dahulu');
+  const x={familyId:activeFamily,name:$('memberName').value.trim(),nik:$('nik').value,birthDate:$('birthDate').value,sex:$('sex').value,relation:$('relation').value};
+  call('saveMember',x,()=>{['memberName','nik','birthDate'].forEach(k=>$(k).value='');refresh();$('familyMsg').textContent='Anggota berhasil ditambahkan ke keluarga '+activeFamily});
+}
+function render(){
+  filterFamilies();const fam=data.families.find(f=>String(f.familyId)===String(activeFamily));
+  if(fam){$('familyId').value=fam.familyId;$('noKK').value=fam.noKK||'';$('headName').value=fam.headName||'';$('address').value=fam.address||'';$('rtRw').value=fam.rtRw||'';$('familySelect').value=fam.familyId;}
+  $('members').innerHTML='';$('memberSelect').innerHTML='';
+  const familyMembers=data.members.filter(m=>String(m.familyId)===String(activeFamily));
+  if(!activeFamily)$('memberSelect').innerHTML='<option value="">-- Pilih keluarga terlebih dahulu --</option>';
+  else if(!familyMembers.length)$('memberSelect').innerHTML='<option value="">Belum ada anggota keluarga</option>';
+  familyMembers.forEach(m=>{let tr=document.createElement('tr');tr.innerHTML=`<td>${esc(m.name)}</td><td>${m.birthDate}</td><td>${m.sex}</td><td>${esc(m.relation)}</td>`;$('members').appendChild(tr);let o=document.createElement('option');o.value=m.memberId;o.textContent=m.name+' — '+m.relation;$('memberSelect').appendChild(o)});
+  $('history').innerHTML='';data.visits.filter(v=>String(v.familyId)===String(activeFamily)).slice().reverse().forEach(v=>{let m=data.members.find(x=>String(x.memberId)===String(v.memberId));let tr=document.createElement('tr');tr.innerHTML=`<td>${v.visitDate}</td><td>${esc(m?m.name:'')}</td><td>${v.bb||'-'}</td><td>${v.tb||'-'}</td><td>${esc(v.nutritionStatus||'-')}</td><td><button onclick="reprint('${v.visitId}')">Cetak</button></td>`;$('history').appendChild(tr)});
+}
+function saveVisit(){if(!activeFamily)return alert('Cari dan pilih keluarga dahulu');if(!$('memberSelect').value)return alert('Keluarga ini belum memiliki anggota. Tambahkan anggota terlebih dahulu.');const x={familyId:activeFamily,memberId:$('memberSelect').value,visitDate:$('visitDate').value,bb:$('bb').value,tb:$('tb').value,measurementType:$('measurementType').value,lp:$('lp').value,systolic:$('systolic').value,diastolic:$('diastolic').value,gda:$('gda').value,gdaCondition:$('gdaCondition').value,cholesterol:$('cholesterol').value,uricAcid:$('uricAcid').value,notes:$('notes').value};call('saveVisit',x,r=>{ $('result').textContent='Status gizi: '+r.statuses.nutritionStatus+' | Tensi: '+r.statuses.bpStatus+' | Gula: '+r.statuses.glucoseStatus+' | Kolesterol: '+r.statuses.cholStatus+' | Asam urat: '+r.statuses.uricStatus;refresh();setTimeout(()=>reprint(r.visitId),400)})}
 function reprint(id){const v=data.visits.find(x=>x.visitId===id);if(!v)return;const m=data.members.find(x=>x.memberId===v.memberId),f=data.families.find(x=>x.familyId===v.familyId);$('ticket').innerHTML=`<h3>HASIL PEMERIKSAAN<br>POSYANDU</h3><div style="text-align:center">${esc(f?.headName||'')}</div><hr><p>ID: ${esc(v.familyId)}</p><p>Nama: <b>${esc(m?.name||'')}</b></p><p>Tanggal: ${v.visitDate}</p><hr><table>
 ${row('BB',v.bb+' kg')}${row('TB/PB',v.tb+' cm')}${row('Lingkar perut',v.lp+' cm')}${row('Tensi',(v.systolic||'-')+'/'+(v.diastolic||'-')+' — '+v.bpStatus)}${row('Gula darah',v.gda+' — '+v.glucoseStatus)}${row('Kolesterol',v.cholesterol+' — '+v.cholStatus)}${row('Asam urat',v.uricAcid+' — '+v.uricStatus)}${row('WAZ',v.waz)}${row('HAZ',v.haz)}${row('WHZ',v.whz)}${row('BAZ',v.baz)}${row('Status gizi',v.nutritionStatus)}</table><hr><p>Catatan: ${esc(v.notes||'-')}</p><hr><div style="text-align:center">Skrining awal, bukan diagnosis.<br>Terima kasih.</div>`;window.print()}
 function row(a,b){return `<tr><td>${a}</td><td>${esc(b||'-')}</td></tr>`}
