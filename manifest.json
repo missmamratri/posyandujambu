@@ -1,0 +1,21 @@
+{
+  "name": "Posyandu Keluarga",
+  "short_name": "Posyandu",
+  "description": "Aplikasi Pendataan dan Pemeriksaan Posyandu Keluarga",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f2f7f3",
+  "theme_color": "#16734c",
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "logo.jpeg",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
