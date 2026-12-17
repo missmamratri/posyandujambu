@@ -48,15 +48,18 @@ function call(fn, arg, done) {
   const cbName = 'gs_cb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
   const script = document.createElement('script');
   
-  window[cbName] = function(res) {
+    window[cbName] = function(res) {
     delete window[cbName];
     script.remove();
-    if (res.status === 'error') {
+    if (res && res.status === 'error') {
       alert(res.message || 'Terjadi kesalahan pada server');
     } else if (done) {
-      done(res.data);
+      // Otomatis ambil res.data jika dibungkus, atau res langsung jika belum
+      const payload = (res && res.data !== undefined) ? res.data : res;
+      done(payload);
     }
   };
+
 
   script.onerror = function() {
     delete window[cbName];
