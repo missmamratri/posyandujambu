@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id"><head><base target="_top"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f7f3;color:#18352a;font:15px Arial}.wrap{max-width:1000px;margin:auto;padding:14px}.hero{background:#16734c;color:white;padding:20px;border-radius:16px}.card{background:white;border:1px solid #dce8df;border-radius:13px;padding:15px;margin:13px 0}h1{margin:0 0 5px;font-size:24px}h2{font-size:18px;margin:0 0 13px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:11px}label{display:block;font-weight:bold;font-size:13px;margin-bottom:5px}input,select,textarea{width:100%;padding:10px;border:1px solid #c9d8ce;border-radius:8px;font:inherit}button{background:#16734c;color:white;border:0;border-radius:8px;padding:11px 14px;font-weight:bold;margin:5px 4px 2px 0;cursor:pointer}.secondary{background:#e8f2eb;color:#145b3e}.status{background:#f5f9f6;padding:10px;border-radius:8px;margin-top:10px;font-size:13px;line-height:1.6}.muted{color:#61736a;font-size:13px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:8px;border-bottom:1px solid #e5ece7;text-align:left}.hidden{display:none}
+@media print{@page{size:58mm auto;margin:2mm}body{background:#fff}.wrap{display:none!important}#ticket{display:block!important;width:54mm;font:11px Arial;color:#000}#ticket h3{text-align:center;font-size:14px;margin:0 0 6px}#ticket table{font-size:10px}#ticket td{padding:3px 0;border:0}#ticket hr{border:0;border-top:1px dashed #000}}
+</style></head>
+<body><main class="wrap">
+<header class="hero"><h1>POSYANDU KELUARGA</h1><div>Pendataan satu rumah • Pemeriksaan semua usia • Riwayat terpusat</div></header>
+<section class="card"><h2>1. Data keluarga</h2><div class="grid">
+<div><label>ID keluarga (unik)</label><input id="familyId" placeholder="Contoh: RT02-001"></div>
+<div><label>Nomor KK</label><input id="noKK"></div><div><label>Nama kepala keluarga</label><input id="headName"></div>
+<div><label>Alamat</label><input id="address"></div><div><label>RT/RW</label><input id="rtRw"></div></div>
+<button onclick="saveFamily()">Simpan / pilih keluarga</button><span id="familyMsg" class="muted"></span></section>
+<section class="card"><h2>2. Tambah anggota keluarga</h2><div class="grid">
+<div><label>Nama lengkap</label><input id="memberName"></div><div><label>NIK (opsional)</label><input id="nik"></div>
+<div><label>Tanggal lahir</label><input id="birthDate" type="date"></div><div><label>Jenis kelamin</label><select id="sex"><option value="">Pilih</option><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
+<div><label>Hubungan</label><select id="relation"><option>Ayah</option><option>Ibu</option><option>Anak</option><option>Kakek</option><option>Nenek</option><option>Anggota keluarga lain</option></select></div></div>
+<button onclick="addMember()">Tambah anggota</button><div class="tablewrap"><table><thead><tr><th>Nama</th><th>Tanggal lahir</th><th>JK</th><th>Hubungan</th></tr></thead><tbody id="members"></tbody></table></div></section>
+<section class="card"><h2>3. Pemeriksaan kunjungan</h2><div class="grid">
+<div><label>Anggota keluarga</label><select id="memberSelect"></select></div><div><label>Tanggal kunjungan</label><input id="visitDate" type="date"></div>
+<div><label>BB (kg)</label><input id="bb" type="number" step=".1"></div><div><label>TB/PB (cm)</label><input id="tb" type="number" step=".1"></div>
+<div><label>Pengukuran panjang/tinggi</label><select id="measurementType"><option value="length">Panjang badan (terlentang)</option><option value="height">Tinggi badan (berdiri)</option></select></div>
+<div><label>Lingkar perut (cm)</label><input id="lp" type="number" step=".1"></div>
+<div><label>Tensi sistolik (mmHg)</label><input id="systolic" type="number"></div><div><label>Tensi diastolik (mmHg)</label><input id="diastolic" type="number"></div>
+<div><label>Gula darah (mg/dL)</label><input id="gda" type="number"></div><div><label>Kondisi gula darah</label><select id="gdaCondition"><option value="sewaktu">Sewaktu</option><option value="puasa">Puasa minimal 8 jam</option></select></div>
+<div><label>Kolesterol total (mg/dL)</label><input id="cholesterol" type="number"></div><div><label>Asam urat (mg/dL)</label><input id="uricAcid" type="number" step=".1"></div>
+</div><div><label>Catatan kader</label><textarea id="notes" rows="2"></textarea></div><button onclick="saveVisit()">Simpan & siapkan cetak</button><div id="result" class="status">Hasil pemeriksaan akan ditampilkan di sini.</div></section>
+<section class="card"><h2>4. Riwayat kunjungan keluarga</h2><button class="secondary" onclick="refresh()">Muat ulang data</button><div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>BB</th><th>TB/PB</th><th>Status gizi</th><th></th></tr></thead><tbody id="history"></tbody></table></div></section>
+<p class="muted">Aplikasi ini adalah alat pencatatan dan skrining awal. Hasil bukan diagnosis. Nilai abnormal perlu dinilai tenaga kesehatan.</p>
+</main><div id="ticket" class="hidden"></div>
+<script>
+let data={families:[],members:[],visits:[]},activeFamily='';
+const $=id=>document.getElementById(id);
+$('visitDate').value=new Date().toISOString().slice(0,10);
+function call(fn,arg,done){google.script.run.withSuccessHandler(done).withFailureHandler(e=>alert(e.message||e))[fn](arg)}
+function refresh(){call('getInitialData',null,d=>{data=d;render();})}
+function saveFamily(){const x={familyId:$('familyId').value.trim(),noKK:$('noKK').value,headName:$('headName').value,address:$('address').value,rtRw:$('rtRw').value};if(!x.familyId)return alert('ID keluarga wajib diisi');call('saveFamily',x,r=>{activeFamily=r.familyId;$('familyMsg').textContent='Tersimpan. ID aktif: '+activeFamily;refresh()})}
+function addMember(){if(!activeFamily)return alert('Simpan/pilih keluarga terlebih dahulu');const x={familyId:activeFamily,name:$('memberName').value,nik:$('nik').value,birthDate:$('birthDate').value,sex:$('sex').value,relation:$('relation').value};call('saveMember',x,()=>{['memberName','nik','birthDate'].forEach(k=>$(k).value='');refresh()})}
+function render(){const fam=data.families.find(f=>f.familyId===activeFamily);$('members').innerHTML='';$('memberSelect').innerHTML='';data.members.filter(m=>m.familyId===activeFamily).forEach(m=>{let tr=document.createElement('tr');tr.innerHTML=`<td>${esc(m.name)}</td><td>${m.birthDate}</td><td>${m.sex}</td><td>${esc(m.relation)}</td>`;$('members').appendChild(tr);let o=document.createElement('option');o.value=m.memberId;o.textContent=m.name+' — '+m.relation;$('memberSelect').appendChild(o)});$('history').innerHTML='';data.visits.filter(v=>v.familyId===activeFamily).slice().reverse().forEach(v=>{let m=data.members.find(x=>x.memberId===v.memberId);let tr=document.createElement('tr');tr.innerHTML=`<td>${v.visitDate}</td><td>${esc(m?m.name:'')}</td><td>${v.bb||'-'}</td><td>${v.tb||'-'}</td><td>${esc(v.nutritionStatus||'-')}</td><td><button onclick="reprint('${v.visitId}')">Cetak</button></td>`;$('history').appendChild(tr)})}
+function saveVisit(){if(!activeFamily)return alert('Pilih keluarga dahulu');const x={familyId:activeFamily,memberId:$('memberSelect').value,visitDate:$('visitDate').value,bb:$('bb').value,tb:$('tb').value,measurementType:$('measurementType').value,lp:$('lp').value,systolic:$('systolic').value,diastolic:$('diastolic').value,gda:$('gda').value,gdaCondition:$('gdaCondition').value,cholesterol:$('cholesterol').value,uricAcid:$('uricAcid').value,notes:$('notes').value};call('saveVisit',x,r=>{ $('result').textContent='Status gizi: '+r.statuses.nutritionStatus+' | Tensi: '+r.statuses.bpStatus+' | Gula: '+r.statuses.glucoseStatus+' | Kolesterol: '+r.statuses.cholStatus+' | Asam urat: '+r.statuses.uricStatus;refresh();setTimeout(()=>reprint(r.visitId),400)})}
+function reprint(id){const v=data.visits.find(x=>x.visitId===id);if(!v)return;const m=data.members.find(x=>x.memberId===v.memberId),f=data.families.find(x=>x.familyId===v.familyId);$('ticket').innerHTML=`<h3>HASIL PEMERIKSAAN<br>POSYANDU</h3><div style="text-align:center">${esc(f?.headName||'')}</div><hr><p>ID: ${esc(v.familyId)}</p><p>Nama: <b>${esc(m?.name||'')}</b></p><p>Tanggal: ${v.visitDate}</p><hr><table>
+${row('BB',v.bb+' kg')}${row('TB/PB',v.tb+' cm')}${row('Lingkar perut',v.lp+' cm')}${row('Tensi',(v.systolic||'-')+'/'+(v.diastolic||'-')+' — '+v.bpStatus)}${row('Gula darah',v.gda+' — '+v.glucoseStatus)}${row('Kolesterol',v.cholesterol+' — '+v.cholStatus)}${row('Asam urat',v.uricAcid+' — '+v.uricStatus)}${row('WAZ',v.waz)}${row('HAZ',v.haz)}${row('WHZ',v.whz)}${row('BAZ',v.baz)}${row('Status gizi',v.nutritionStatus)}</table><hr><p>Catatan: ${esc(v.notes||'-')}</p><hr><div style="text-align:center">Skrining awal, bukan diagnosis.<br>Terima kasih.</div>`;window.print()}
+function row(a,b){return `<tr><td>${a}</td><td>${esc(b||'-')}</td></tr>`}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+refresh();
+</script></body></html>
