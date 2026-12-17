@@ -44,42 +44,45 @@ $('visitDate').value=new Date().toISOString().slice(0,10);
   // TEMPEL URL WEB APP DARI LANGKAH 1 DI SINI:
 const API_URL = 'https://script.google.com/macros/s/AKfycbwQkgq593gDmp2Bx66BfIUJBLrVvyY8pdGc0x6a_D-jEAJUl8BkgvAJldQBgK1jhqUX/exec';
 
+function call(fn, arg, done) {
+  const cbName = 'gs_cb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+  const script = document.createElement('script');
+  
+  window[cbName] = function(res) {
+    delete window[cbName];
+    script.remove();
+    if (res.status === 'error') {
+      alert(res.message || 'Terjadi kesalahan pada server');
+    } else if (done) {
+      done(res.data);
+    }
+  };
+
+  script.onerror = function() {
+    delete window[cbName];
+    script.remove();
+    alert('Gagal terhubung ke Google Apps Script. Pastikan URL /exec benar dan akses disetel ke "Siapa saja (Anyone)".');
+  };
+
+  const params = new URLSearchParams({
+    callback: cbName,
+    action: fn,
+    payload: arg ? JSON.stringify(arg) : ''
+  });
+
+  script.src = API_URL + '?' + params.toString();
+  document.body.appendChild(script);
+}
+
 function refresh() {
   $('familyMsg').textContent = 'Memuat data dari server...';
-  fetch(API_URL, {
-    method: 'GET',
-    redirect: 'follow',
-    cache: 'no-store'
-  })
-  .then(res => {
-    if (!res.ok) throw new Error('HTTP error ' + res.status);
-    return res.json();
-  })
-  .then(d => {
+  call('getInitialData', null, d => {
     data = d;
     $('familyMsg').textContent = '';
     render();
-  })
-  .catch(e => {
-    $('familyMsg').textContent = '';
-    alert('Gagal memuat data: ' + e.message);
   });
 }
 
-function call(fn, arg, done) {
-  fetch(API_URL, {
-    method: 'POST',
-    redirect: 'follow',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action: fn, data: arg })
-  })
-  .then(res => res.json())
-  .then(res => {
-    if (res.status === 'error') throw new Error(res.message);
-    done(res.data);
-  })
-  .catch(e => alert(e.message || e));
-}
 
 
   
