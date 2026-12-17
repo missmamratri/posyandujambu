@@ -46,23 +46,30 @@ const API_URL = 'https://google.com';
 
 function refresh() {
   $('familyMsg').textContent = 'Memuat data dari server...';
-  fetch(API_URL)
-    .then(res => res.json())
-    .then(d => {
-      data = d;
-      $('familyMsg').textContent = '';
-      render();
-    })
-    .catch(e => {
-      $('familyMsg').textContent = '';
-      alert('Gagal memuat data: ' + e.message);
-    });
+  fetch(API_URL, {
+    method: 'GET',
+    redirect: 'follow',
+    cache: 'no-store'
+  })
+  .then(res => {
+    if (!res.ok) throw new Error('HTTP error ' + res.status);
+    return res.json();
+  })
+  .then(d => {
+    data = d;
+    $('familyMsg').textContent = '';
+    render();
+  })
+  .catch(e => {
+    $('familyMsg').textContent = '';
+    alert('Gagal memuat data: ' + e.message);
+  });
 }
 
 function call(fn, arg, done) {
-  // Menggunakan text/plain agar terhindar dari blokir CORS preflight browser
   fetch(API_URL, {
     method: 'POST',
+    redirect: 'follow',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ action: fn, data: arg })
   })
@@ -73,6 +80,7 @@ function call(fn, arg, done) {
   })
   .catch(e => alert(e.message || e));
 }
+
 
   
 function saveFamily(){
