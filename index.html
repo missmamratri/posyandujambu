@@ -271,7 +271,7 @@ async function connectPrinter() {
 // --- HELPER: KONVERSI LOGO SVG KE BITMAP ESC/POS ---
 function getLogoEscPos() {
   return new Promise(resolve => {
-    const w = 128, h = 128; // Harus kelipatan 8 untuk ESC/POS raster
+    const w = 112, h = 112; // Kelipatan 8, tajam & cepat dikirim
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
@@ -279,8 +279,9 @@ function getLogoEscPos() {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, h);
 
+    // Namespace SVG lengkap (http://w3.org) wajib agar tidak blank
     const svgStr = `<svg xmlns="http://w3.org" width="${w}" height="${h}" viewBox="0 0 200 200">
-      <circle cx="100" cy="100" r="95" fill="#ffffff" stroke="#000000" stroke-width="7"/>
+      <circle cx="100" cy="100" r="95" fill="#ffffff" stroke="#000000" stroke-width="8"/>
       <circle cx="100" cy="54" r="9.5" fill="#000000"/>
       <path d="M68,64 Q76,58 84,66 L100,82 L116,66 Q124,58 132,64 Q134,68 128,74 L106,94 Q100,99 94,94 L72,74 Q66,68 68,64 Z" fill="#000000"/>
       <circle cx="100" cy="127" r="9.5" fill="#000000"/>
@@ -296,7 +297,7 @@ function getLogoEscPos() {
       ctx.drawImage(img, 0, 0, w, h);
       const imgData = ctx.getImageData(0, 0, w, h).data;
       const bytesPerRow = w / 8;
-      // Header perintah ESC/POS Raster Bit Image: GS v 0
+      // Perintah standar ESC/POS Raster Bit Image: GS v 0
       const header = [0x1D, 0x76, 0x30, 0x00, bytesPerRow & 0xFF, (bytesPerRow >> 8) & 0xFF, h & 0xFF, (h >> 8) & 0xFF];
       const raster = new Uint8Array(header.length + bytesPerRow * h);
       raster.set(header);
@@ -307,10 +308,7 @@ function getLogoEscPos() {
           let byte = 0;
           for (let bit = 0; bit < 8; bit++) {
             const px = (y * w + (bx * 8 + bit)) * 4;
-            // Jika piksel gelap (hitam), set bit menjadi 1
-            if (imgData[px] < 128) {
-              byte |= (1 << (7 - bit));
-            }
+            if (imgData[px] < 128) byte |= (1 << (7 - bit));
           }
           raster[offset++] = byte;
         }
@@ -318,11 +316,10 @@ function getLogoEscPos() {
       resolve(raster);
     };
     img.onerror = () => resolve(new Uint8Array(0));
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+    img.src = 'data:image/svg+xml;base64,' + btoa(svgStr);
   });
 }
 
-// --- UPDATE FUNGSI PRINT BLUETOOTH ---
 async function printBluetooth(id) {
   const v = data.visits.find(x => x.visitId === id);
   if (!v) return alert('Data kunjungan tidak ditemukan.');
@@ -334,11 +331,9 @@ async function printBluetooth(id) {
     const enc = new TextEncoder();
     const line = '--------------------------------\n';
 
-    // 1. Siapkan byte Reset + Rata Tengah + Gambar Logo
     const initBytes = enc.encode('\x1B\x40\x1B\x61\x01');
     const logoBytes = await getLogoEscPos();
 
-    // 2. Siapkan byte Teks Struk
     let text = '\n\x1B\x45\x01HASIL PEMERIKSAAN\nPOSYANDU KELUARGA\x1B\x45\x00\n';
     if (f?.headName) text += f.headName + '\n';
     text += '\x1B\x61\x00' + line;
@@ -363,27 +358,28 @@ async function printBluetooth(id) {
     text += '\x1B\x61\x01Skrining awal, bukan diagnosis.\nTerima kasih.\n\n\n\n';
 
     const textBytes = enc.encode(text);
-
-    // 3. Gabungkan semua byte (Init + Logo + Teks)
     const fullBytes = new Uint8Array(initBytes.length + logoBytes.length + textBytes.length);
     fullBytes.set(initBytes, 0);
     fullBytes.set(logoBytes, initBytes.length);
     fullBytes.set(textBytes, initBytes.length + logoBytes.length);
 
-    // 4. Kirim bertahap per 20 byte ke printer
+    // Kirim per 20 byte dengan jeda 15ms agar buffer printer tidak meluap
     const chunkSize = 20;
     for (let i = 0; i < fullBytes.length; i += chunkSize) {
       const chunk = fullBytes.slice(i, i + chunkSize);
       if (char.properties.writeWithoutResponse) {
         await char.writeValueWithoutResponse(chunk);
+        await new Promise(r => setTimeout(r, 15));
       } else {
         await char.writeValue(chunk);
       }
     }
   } catch (err) {
+    btChar = null; // Reset koneksi jika error agar percobaan berikutnya menyambung ulang
     alert('Gagal mencetak via Bluetooth: ' + err.message);
   }
 }
+
 
 
 function reprint(id) {
