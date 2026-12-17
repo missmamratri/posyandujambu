@@ -459,10 +459,10 @@ function reprint(id) {
       ${row('Gula darah', v.gda + ' — ' + v.glucoseStatus)}
       ${row('Kolesterol', v.cholesterol + ' — ' + v.cholStatus)}
       ${row('Asam urat', v.uricAcid + ' — ' + v.uricStatus)}
-      ${v.waz ? row('BB / Umur (WAZ)', `${v.waz} (${gz.berat})`) : ''}
-      ${v.haz ? row('TB / Umur (HAZ)', `${v.haz} (${gz.tinggi})`) : ''}
-      ${v.whz ? row('BB / TB (WHZ)', `${v.whz} (${gz.proporsi})`) : ''}
-      ${v.baz ? row('IMT / Umur (BAZ)', v.baz) : ''}
+      ${v.waz ? row('BB / Umur', `${v.waz} (${gz.berat})`) : ''}
+      ${v.haz ? row('TB / Umur', `${v.haz} (${gz.tinggi})`) : ''}
+      ${v.whz ? row('BB / TB', `${v.whz} (${gz.proporsi})`) : ''}
+      ${v.baz ? row('IMT / Umur', v.baz) : ''}
       ${v.nutritionStatus && v.nutritionStatus !== 'Tidak dihitung' ? row('Kesimpulan Gizi', `${gz.tinggi}, ${gz.proporsi}`) : ''}
 
     </table>
